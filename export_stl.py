@@ -4,13 +4,13 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Export PillMag Alpha 0.1 STL meshes using OpenSCAD."""
+"""Export PillMag Alpha 0.2 STL meshes using OpenSCAD."""
 from pathlib import Path
 import argparse
 import subprocess
 
 ROOT = Path(__file__).resolve().parent
-PARTS = ('pip_case', 'cartridge_top', 'cartridge_bottom', 'tray')
+PARTS = ('pip_case', 'cartridge_top', 'cartridge_bottom', 'tray', 'shutter')
 CONFIGS = {
     'test': {'cols': 1, 'rows': 2, 'sheet_x': 25, 'sheet_y': 33},
     'full': {},  # use SCAD defaults (2 columns x 7 rows)
