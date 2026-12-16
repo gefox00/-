@@ -1,4 +1,33 @@
-ALPHA 0.4 — revised geometry has not been rendered or physically tested. Alpha 0.2 prototype report: PIP buttons released upon plate removal, sliding good, play acceptable, insertion resistance good, free travel +5/-2 mm (7 mm total); outer round rails failed to print and provisional sheet dimensions did not fit. Historical CAD checks below do not validate Alpha 0.4.
+ALPHA 0.5 — nominal CAD validation, OpenSCAD 2021.01.
+Full default (2x7): all five product part STL renders succeeded, Simple: yes.
+Edge-incidence check at 0.00001 mm vertex rounding: every triangle edge used by exactly two triangles, zero degenerate triangles.
+Connected shells / extents in mm (including enabled detents):
+  pip_case: 15 (case + 14 captive free buttons), 62.687 x 109.8 x 20.7
+  cartridge_top: 1, 54.2 x 103.4 x 3.65
+  cartridge_bottom: 1, 51 x 101.5 x 1.2
+  tray: 1, 65.8 x 112 x 29.3
+  shutter: 1, 56.9 x 8.6 x 1.6
+Nominal collision intersections (empty, default 2x7; detents ENABLED):
+  check_tray_top, check_tray_bottom, check_support_cart, check_support_shutter,
+  check_support_top_keys (maximum recovery), check_key_cart_down (maximum press),
+  check_cartridge, check_cartridge_halves, check_shutter, check_shutter_cartridge.
+Discrete tray slide positions -25 and -70 mm (both faces, detents DISABLED):
+  check_slide_top, check_slide_bottom empty.
+  This is not a continuous sweep or a force/deflection simulation.
+Exporter tests: --variant support generated 2x2 five product STLs, mock and test token;
+  --variant test --no-mock generated 1x2 five product STLs.
+  All generated meshes had edge incidence 2 and zero degenerate triangles;
+  case shells 5 / 3 respectively; each other part one shell.
+  Mock 2x2 dimensions 49 x 33 x 5.5; token 11 x 5 x 3.2.
+Trial dimensions: pusher overtravel +1.0 mm (extension +1.45 mm), nominal stroke 7 mm,
+  H/I support root width 7.2 mm / R2.2, web 2.8 mm, head 5.2 mm,
+  contact width 3.2 mm, unloaded support gap 0.15 mm, relief depth 1.5 mm.
+  Full-body thickness 20.7 mm retained; no changes to cartridge geometry.
+OpenSCAD Boolean checks are nominal, not proof of printable clearance, strength,
+actual complete ejection, hygiene, dynamic retention, safety, or medication suitability.
+All Alpha 0.5 physical checks remain pending. Use mock/empty-pack tests first.
+
+ALPHA 0.4 — historical note, superseded by the prototype report in README.md. No independent CAD validation recorded for that version. Alpha 0.2 prototype report: PIP buttons released upon plate removal, sliding good, play acceptable, insertion resistance good, free travel +5/-2 mm (7 mm total); outer round rails failed to print and provisional sheet dimensions did not fit. Historical CAD checks below do not validate Alpha 0.4.
 
 ALPHA 0.3 — historical checks below are not validation of the new trapezoidal cartridge rails or integrated export script.
 
@@ -16,3 +45,4 @@ stl/test/tray.stl: closed=True, shells=1, extents=[39.7, 45.8, 12.65] mm
 
 2-cell nominal static CAD intersections: tray top = empty; tray bottom = empty; cartridge = empty.
 Physical tests and complete motion sweep not performed.
+
