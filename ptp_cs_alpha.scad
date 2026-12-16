@@ -4,7 +4,7 @@
    file, You can obtain one at https://mozilla.org/MPL/2.0/.
 */
 
-/* PillMag alpha 0.4 / mechanism test only. mm. Measured sheet dimensions; fit unverified.
+/* PillMag alpha 0.5 / mechanism test only. mm. Trial ejection/support geometry; physical fit unverified.
    Export: pip_case, cartridge_top, cartridge_bottom, tray, shutter, fit_grid, plate, assembly, section.
    Case uses print coordinates (button face on bed); assembly uses same coordinates.
 */
@@ -29,7 +29,10 @@ guide=[pitch_x-5.5,pitch_y-5.5];
 shaft=guide-[2*button_gap,2*button_gap];
 exit_hole=[pitch_x-6,pitch_y-5];
 stop_down=catch_start-flange_bottom+(catch_end-catch_start)*min([(cavity[0]-flange[0])/(cavity[0]-exit_hole[0]),(cavity[1]-flange[1])/(cavity[1]-exit_hole[1])]);
-pusher_tip=foil_z-0.45-stop_down;
+// Positive overtravel is measured beyond the nominal foil plane at the lower stop.
+// Trial +1.0 mm replaces the Alpha 0.4 shortfall of 0.45 mm; adjust only after mock tests.
+pusher_overtravel=1.0;
+pusher_tip=foil_z+pusher_overtravel-stop_down;
 // top face contact of upper guide with sloped flange; nominal square-side calculation
 flare_h=max([(flange[0]-shaft[0])/2,(flange[1]-shaft[1])/2]);
 stop_up=min([flange_top-flare_h+flare_h*(guide[0]-shaft[0])/(flange[0]-shaft[0]),flange_top-flare_h+flare_h*(guide[1]-shaft[1])/(flange[1]-shaft[1])])-guide_t;
@@ -51,18 +54,38 @@ case_center_y=(case_front+case_rear)/2;
 case_h=cart_bottom_z+1.35;
 // Wall-integrated semicircular rail with symmetric 45 degree tangent feet.
 rail_r=1.5; rail_z=3.2;
-tray_clear=0.30; tray_depth=7; tray_wall=1.8; tray_floor=1.6;
-detent_enabled=false; // first validate plain rail; optional reversible ball detent
+tray_clear=0.20; tray_depth=7; tray_wall=1.8; tray_floor=1.6;
+detent_enabled=true; // trial reversible ball detent; disable for plain-fit comparison
 detent_r=1; detent_interference=.25; detent_y=case_rear-8;
 rail_half=case_w/2;
-shutter_t=1.6; shutter_gap=.30; shutter_groove=1.2;
+shutter_t=1.6; shutter_gap=.15; shutter_groove=1.2;
 shutter_slot=shutter_t+2*shutter_gap;
 shutter_front_web=1.6; // printable material ahead of the vertical receiver
 shutter_y=case_front+shutter_front_web+shutter_slot/2;
 shutter_cart_clear=-cart_l/2-(shutter_y+shutter_slot/2);
 shutter_w=case_w-2*wall+2*shutter_groove-2*shutter_gap;
 shutter_h=case_h-cage_end-.35;
+// Tray carries the pressing reaction, not the cartridge. Rib tops stop just
+// short of the foil-side grid in the unloaded position. No rib for one column.
+tray_support_enabled=true;
+tray_support_w=3.2; // narrow contact land protruding into body relief
+tray_support_web=2.8;
+tray_support_root_r=2.2;
+tray_support_root_t=.8;
+tray_support_head_w=5.2;
+tray_support_head_t=.6;
+tray_support_gap=.15;
+tray_support_clear=.30;
+support_reach=case_h-cart_bottom_z-tray_support_gap;
+support_relief_depth=support_reach+tray_support_clear;
+support_root_w=tray_support_web+2*tray_support_root_r;
 eps=.02; $fn=28;
+// Symmetric about the case center so both tray orientations use the same ribs.
+function support_x(i)=(i-(cols-2)/2)*pitch_x;
+module support_positions(sign=1){
+ if(tray_support_enabled && cols>1)
+  for(i=[0:cols-2])translate([sign*support_x(i),0,0])children();
+}
 module rr(s,r=0.6){offset(r=r) square([s[0]-2*r,s[1]-2*r],center=true);}
 module slab(s,z,h,r=.6){translate([0,0,z]) linear_extrude(h) rr(s,r);}
 module taper(a,b,z,h,r=.6){hull(){slab(a,z,eps,r);slab(b,z+h-eps,eps,r);}}
@@ -89,6 +112,18 @@ module validate(){
  assert(abs(stop_up-5)<.05 && abs(stop_down-2)<.05,"Current PIP profile targets measured 5 mm up / 2 mm down");
  assert(cart_top_z>cage_end && foil_z-pocket_h>cage_end+0.2,"Dome will hit cage during side loading");
  assert(pusher_tip-stop_up<foil_z-pocket_h-0.3,"Insufficient retraction");
+ if(tray_support_enabled && cols>1){
+  assert(support_reach>0 && tray_support_gap>=0 && support_relief_depth<guide_t,
+    "Rib relief must remain shallower than upper guide");
+  assert(tray_support_w+2*tray_support_clear+2*abs(offset_x)<pitch_x-max([flange[0],pocket_x+3.2]),
+    "Support rib must fit between button flanges and foil-side grid openings");
+  assert(tray_support_head_w+2*abs(offset_x)<pitch_x-shaft[0],
+    "Upper flange must fit between fully recovered buttons");
+  assert(tray_support_web<=tray_support_w && tray_support_w<tray_support_head_w &&
+    tray_support_root_r>0 && tray_support_root_t>0 && tray_support_head_t>0 &&
+    tray_depth-tray_support_clear-tray_support_head_t-(tray_support_head_w-tray_support_web)/2
+    >tray_support_root_t+tray_support_root_r, "H rib section must have room for fillets");
+ }
  assert(shaft[0]>0 && shaft[1]>0 && flange[0]>guide[0] && flange[1]>guide[1]);
  assert(exit_hole[0]>pocket_x && exit_hole[1]>pocket_y && exit_hole[0]<flange[0] && exit_hole[1]<flange[1]);
  assert(pusher_x<exit_hole[0] && pusher_y<exit_hole[1]);
@@ -134,6 +169,14 @@ module cartridge_guides(){
   rail([[xwall,zbottom-dx],[xlip,zbottom],[xwall,case_h]],y0,y1);
  }
 }
+// Open-ended reliefs let the same ribbed tray slide on both faces. The
+// catch-side relief includes the rear stop; it does not cut the cartridge grid.
+module support_case_reliefs(){
+ support_positions(-1)translate([-tray_support_w/2-tray_support_clear,case_front-eps,-eps])
+  cube([tray_support_w+2*tray_support_clear,case_l+2*eps,support_relief_depth+eps]);
+ support_positions()translate([-tray_support_w/2-tray_support_clear,case_front-eps,case_h-support_relief_depth])
+  cube([tray_support_w+2*tray_support_clear,case_l+2*eps,support_relief_depth+eps]);
+}
 module case_shell(){difference(){union(){
  cage();
  // outer side walls and rear stop, front open
@@ -152,10 +195,15 @@ module case_shell(){difference(){union(){
  // Open-ended, vertical slots for a separately printed flat shutter.
  side_pair()translate([case_w/2-wall-1.65,shutter_y-shutter_slot/2,cage_end+eps])
  cube([1.65+shutter_groove,shutter_slot,case_h-cage_end+eps]);
+ support_case_reliefs();
 }}
 module shutter(){difference(){
  slab([shutter_w,shutter_h],0,shutter_t,.35);
- translate([0,shutter_h/2-2.0,0])slab([9,2.2],-eps,shutter_t+2*eps,.7);
+ translate([0,shutter_h/2-3.2,0])slab([9,2.2],-eps,shutter_t+2*eps,.7);
+ // The rib crosses the shutter while the tray slides on/off; edge notch
+ // leaves the rest of the shutter intact for cartridge retention.
+ support_positions()translate([-tray_support_w/2-tray_support_clear,shutter_h/2-support_relief_depth,-eps])
+  cube([tray_support_w+2*tray_support_clear,support_relief_depth+eps,shutter_t+2*eps]);
 }}
 module shutter_installed(){
  translate([0,shutter_y+shutter_t/2,cage_end+.2+shutter_h/2])rotate([90,0,0])shutter();
@@ -211,6 +259,37 @@ tray_l=tray_y1-tray_y0;
 tray_face=tray_floor+tray_depth;
 tray_groove_z=tray_face+rail_z;
 tray_side_h=tray_groove_z+sqrt(2)*(rail_r+tray_clear)+1.0;
+module tray_support(){
+ // H/I-section: broad foot, concave root fillets, thick web, 45-degree
+ // shoulder, broad head and a narrow contact land above the head.
+ // The broad head stays below the case face; only the land enters the relief.
+ root_z=tray_floor+tray_support_root_t;
+ head_z=tray_face-tray_support_clear;
+ shoulder_z=head_z-tray_support_head_t-(tray_support_head_w-tray_support_web)/2;
+ right=concat(
+  [[support_root_w/2,tray_floor-eps],
+   [support_root_w/2,root_z]],
+  [for(a=[10:10:90])[
+   tray_support_web/2+tray_support_root_r*(1-sin(a)),
+   root_z+tray_support_root_r*(1-cos(a))]],
+  [[tray_support_web/2,shoulder_z],
+   [tray_support_head_w/2,head_z-tray_support_head_t],
+   [tray_support_head_w/2,head_z],
+   [tray_support_w/2,head_z],
+   [tray_support_w/2,tray_face+support_reach]]);
+ profile=concat(right,[for(i=[len(right)-1:-1:0])[-right[i][0],right[i][1]]]);
+ // Tray rotates around Y when moved to catch side. Chamfer its open-end
+ // entry so the narrow contact land can slide smoothly through the relief.
+ support_positions(-1)intersection(){
+  rail(profile,tray_y0,tray_y1);
+  hull(){
+   translate([-support_root_w/2-eps,tray_y0,tray_floor-2*eps])
+    cube([support_root_w+2*eps,tray_l-1.2,tray_face+support_reach-tray_floor+2*eps]);
+   translate([-support_root_w/2-eps,tray_y1-eps,tray_floor-2*eps])
+    cube([support_root_w+2*eps,eps,tray_face+support_reach-tray_floor-1+2*eps]);
+  }
+ }
+}
 module tray(){difference(){union(){
  translate([-tray_w/2,tray_y0,0])cube([tray_w,tray_l,tray_floor]);
  side_pair()translate([tray_inner_w/2,tray_y0,tray_floor-eps])
@@ -219,6 +298,7 @@ module tray(){difference(){union(){
  translate([-tray_w/2,tray_y0,0])cube([tray_w,tray_wall,tray_face+case_h]);
  // Low lip at open end retains small contents without blocking case insertion.
  translate([-tray_inner_w/2,tray_y1-.8,tray_floor-eps])cube([tray_inner_w,.8,1.2+eps]);
+ tray_support();
  }
  side_pair(){
  round_socket(tray_groove_z,tray_y0-eps,tray_y1+eps);
@@ -234,8 +314,22 @@ module cartridge_installed(){
 module dummy_ptp(){color("silver",.75)slab([sheet_x,sheet_y],foil_z-sheet_t,sheet_t,sheet_r);cells()color("#e4d5a2",.7) taper([pocket_x-1,pocket_y-1],[pocket_x,pocket_y],foil_z-pocket_h,pocket_h-sheet_t,min([pocket_r-.5,(pocket_y-1)/2-.01]));}
 module assembly(){color("#627583",.7)case_shell();cells()color("#e38a36")translate([0,0,-(pusher_tip-(foil_z-pocket_h))])key();color("#9aabb6")cartridge_installed();dummy_ptp();color("#e3a35d")shutter_installed();color("#4e6574")tray_bottom();}
 module plate(){pip_case();translate([case_w/2+tray_w/2+5,0,0])tray();translate([-case_w/2-cart_w/2-5,0,0])cartridge_bottom();translate([0,case_rear+cart_l/2+5,0])cartridge_top();translate([0,case_front-shutter_h/2-5,0])shutter();}
-echo(stop_up=stop_up,stop_down=stop_down,stroke=stop_up+stop_down,pusher_tip=pusher_tip,case=[case_w+2*rail_r,case_l,case_h],shutter_front_web=shutter_front_web,shutter_cart_clear=shutter_cart_clear);
-if(part=="check_tray_top")intersection(){case_shell();tray_top();}
+echo(stop_up=stop_up,stop_down=stop_down,stroke=stop_up+stop_down,pusher_tip=pusher_tip,pusher_overtravel=pusher_overtravel,support_reach=support_reach,case=[case_w+2*rail_r,case_l,case_h],shutter_front_web=shutter_front_web,shutter_cart_clear=shutter_cart_clear);
+// Nominal checks; deliberately disable detents when checking the sliding path.
+slide_test_y=-25;
+if(part=="check_key_cart_down")intersection(){cartridge_installed();cells()translate([0,0,stop_down])key();}
+else if(part=="check_slide_bottom")intersection(){
+ union(){case_shell();cartridge_installed();shutter_installed();}
+ translate([0,slide_test_y,0])tray_bottom();
+}
+else if(part=="check_slide_top")intersection(){
+ union(){case_shell();cells()translate([0,0,-stop_up])key();}
+ translate([0,slide_test_y,0])tray_top();
+}
+else if(part=="check_support_cart")intersection(){tray_bottom();cartridge_installed();}
+else if(part=="check_support_shutter")intersection(){tray_bottom();shutter_installed();}
+else if(part=="check_support_top_keys")intersection(){tray_top();cells()translate([0,0,-stop_up])key();}
+else if(part=="check_tray_top")intersection(){case_shell();tray_top();}
 else if(part=="check_tray_bottom")intersection(){case_shell();tray_bottom();}
 else if(part=="check_cartridge")intersection(){case_shell();cartridge_installed();}
 else if(part=="check_cartridge_halves")intersection(){
@@ -247,3 +341,4 @@ else if(part=="check_shutter_cartridge")intersection(){shutter_installed();cartr
 else if(part=="preview")rotate([180,0,0])assembly();
 else if(part=="exploded")rotate([180,0,0]){color("#627583")case_shell();cells()color("#e38a36")translate([0,0,-(pusher_tip-(foil_z-pocket_h))])key();color("#b1c0c8")translate([0,0,cart_top_z+12])cartridge_top();translate([0,0,24])dummy_ptp();color("#9aabb6")translate([0,0,cart_bottom_z+36])mirror([0,0,1])cartridge_bottom();color("#e3a35d")translate([0,-15,0])shutter_installed();color("#4e6574")translate([0,0,52])tray_bottom();}
 else if(part=="pip_case")pip_case();else if(part=="cartridge_top")cartridge_top();else if(part=="cartridge_bottom")cartridge_bottom();else if(part=="tray")tray();else if(part=="shutter")shutter();else if(part=="fit_grid")fit_grid();else if(part=="plate")plate();else if(part=="section")intersection(){assembly();translate([-100,-100,-100])cube([200,100+pitch_y/2,200]);}else assembly();
+
