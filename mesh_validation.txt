@@ -1,3 +1,5 @@
+ALPHA 0.4 — revised geometry has not been rendered or physically tested. Alpha 0.2 prototype report: PIP buttons released upon plate removal, sliding good, play acceptable, insertion resistance good, free travel +5/-2 mm (7 mm total); outer round rails failed to print and provisional sheet dimensions did not fit. Historical CAD checks below do not validate Alpha 0.4.
+
 ALPHA 0.3 — historical checks below are not validation of the new trapezoidal cartridge rails or integrated export script.
 
 HISTORICAL — Alpha 0.1, 2x5 full / 1x2 test only.
