@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent
 PARTS = ('pip_case', 'cartridge_top', 'cartridge_bottom', 'tray')
 CONFIGS = {
     'test': {'cols': 1, 'rows': 2, 'sheet_x': 25, 'sheet_y': 33},
-    'full': {'cols': 2, 'rows': 5, 'sheet_x': 48, 'sheet_y': 78},
+    'full': {},  # use SCAD defaults (2 columns x 7 rows)
 }
 
 def main():
