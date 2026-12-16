@@ -4,7 +4,7 @@
    file, You can obtain one at https://mozilla.org/MPL/2.0/.
 */
 
-/* PillMag alpha 0.2 / mechanism test only. mm. All sheet dimensions provisional.
+/* PillMag alpha 0.3 / mechanism test only. mm. All sheet dimensions provisional.
    Export: pip_case, cartridge_top, cartridge_bottom, tray, shutter, plate, assembly, section.
    Case uses print coordinates (button face on bed); assembly uses same coordinates.
 */
@@ -31,7 +31,10 @@ pusher_tip=foil_z-0.45-stop_down;
 flare_h=max([(flange[0]-shaft[0])/2,(flange[1]-shaft[1])/2]);
 stop_up=min([flange_top-flare_h+flare_h*(guide[0]-shaft[0])/(flange[0]-shaft[0]),flange_top-flare_h+flare_h*(guide[1]-shaft[1])/(flange[1]-shaft[1])])-guide_t;
 cart_w=sheet_x+3.2; cart_l=sheet_y+3.2;
-cart_top_z=foil_z-sheet_t-1.25;
+cart_top_t=1.25;
+cart_top_z=foil_z-sheet_t-cart_top_t;
+cart_bevel=.9; // 45 degree bevel on the outward face of each long edge
+cart_rail_gap=slide_gap; // horizontal clearance at the nominal seated height
 foil_recess=2.2; // frame stands proud of the foil face
 cart_bottom_z=foil_z+foil_recess;
 case_w=cart_w+2*slide_gap+2*wall;
@@ -72,7 +75,11 @@ module validate(){
  assert(exit_hole[0]>pocket_x && exit_hole[1]>pocket_y && exit_hole[0]<flange[0] && exit_hole[1]<flange[1]);
  assert(pusher_x<exit_hole[0] && pusher_y<exit_hole[1]);
  assert(pusher_fillet>0 && pusher_fillet<pusher_r && 2*pusher_r<min([pusher_x,pusher_y]));
- assert(shutter_groove<wall-.4 && shutter_slot+.05<=wall+slide_gap); children();}
+ assert(shutter_groove<wall-.4 && shutter_slot+.05<=wall+slide_gap);
+ assert(cart_bevel>0 && cart_bevel<min([cart_top_t,foil_recess]));
+ assert(cart_rail_gap>=0 && cart_rail_gap+cart_bevel<case_h-cart_bottom_z);
+ assert(cart_top_z-cart_bevel-2*cart_rail_gap>cage_end);
+ children();}
 module cage(){difference(){
  slab([case_w,case_l],0,cage_end,0.8);
  cells(){
@@ -94,15 +101,29 @@ module key(){union(){
         pusher_tip-pusher_fillet+pusher_fillet*sin(b)-eps,eps,pusher_r-d);
  }
 }}
+module cartridge_guides(){
+ xwall=case_w/2-wall+eps;
+ xlip=cart_w/2-cart_bevel;
+ dx=xwall-xlip;
+ ztop=cart_top_z-cart_rail_gap;
+ zbottom=cart_bottom_z+cart_rail_gap;
+ y0=-case_l/2+shutter_slot+.05;
+ y1=case_l/2-wall+eps;
+ // 45 degree entry/exit faces. Both lips are continuously attached to the wall.
+ side_pair(){
+  rail([[xwall,ztop-dx],[xlip,ztop],[xwall,ztop+dx]],y0,y1);
+  rail([[xwall,zbottom-dx],[xlip,zbottom],[xwall,case_h]],y0,y1);
+ }
+}
 module case_shell(){difference(){union(){
  cage();
  // outer side walls and rear stop, front open
  side_pair()translate([case_w/2-wall/2,0,(cage_end+case_h)/2-eps/2])cube([wall,case_l,case_h-cage_end+eps],center=true);
  translate([0,case_l/2-wall/2,(cage_end+case_h)/2-eps/2])cube([case_w,wall,case_h-cage_end+eps],center=true);
- // cartridge seating ceiling rails: only contact outer perimeter, no blister contact
- side_pair()rail([[case_w/2-wall+eps,cart_top_z-1.5],[cart_w/2-1.0,cart_top_z],[case_w/2-wall+eps,cart_top_z]],-cart_l/2-.3,cart_l/2+.3);
- // inward lower capture ledge grows at 45 degrees; bottom edge holds cassette
- side_pair()rail([[case_w/2-wall+eps,cart_bottom_z+.15],[case_w/2-wall-1.5,cart_bottom_z+1.65],[case_w/2-wall+eps,cart_bottom_z+1.65]],-cart_l/2-.3,cart_l/2+.3);
+ // Matching 45 degree trapezoid guides on both long edges.
+ // The assembled upper and lower grids form a symmetric, captured profile.
+ // Only the frame is contacted, never the sheet or foil.
+ cartridge_guides();
  // Round rails; cap-side and catch-side at symmetric Z offsets.
  side_pair()for(z=[rail_z,case_h-rail_z])round_male(z,-case_l/2+.3,case_l/2-.3);
  }
@@ -118,15 +139,29 @@ module shutter_installed(){
  translate([0,shutter_y+shutter_t/2,cage_end+.2+shutter_h/2])rotate([90,0,0])shutter();
 }
 module pip_case(){validate()union(){case_shell();cells()key();}}
-// Cartridge sandwich: printed separately; case captures both halves.
-// Bottom has shallow perimeter lip to register top and sheet; split pieces require adequate web.
+// Cartridge sandwich: both grids have a 45 degree long-edge bevel.
+// Assembled profile is captured in the case, without additional fasteners.
+// The bottom locating rim registers the sheet; the case constrains the upper grid.
+// Pocket apertures locate each dome even if the original sheet is in several pieces.
+// Adequate sealed edge margins and physical retention of split pieces must be verified.
+module cartridge_outer(t){
+ union(){
+  taper([cart_w-2*cart_bevel,cart_l],[cart_w,cart_l],0,cart_bevel,.7);
+  slab([cart_w,cart_l],cart_bevel-eps,t-cart_bevel+eps,.7);
+ }
+}
 module cartridge_bottom(){difference(){union(){
- slab([cart_w,cart_l],0,foil_recess,0.7);
- difference(){slab([cart_w,cart_l],foil_recess-eps,sheet_t+1.25,0.7);slab([sheet_x+.5,sheet_y+.5],foil_recess-2*eps,sheet_t+1.25+2*eps,0.4);}
+ cartridge_outer(foil_recess);
+ difference(){
+  slab([cart_w,cart_l],foil_recess-eps,sheet_t+eps,.7);
+  slab([sheet_x+.5,sheet_y+.5],foil_recess-2*eps,sheet_t+3*eps,.4);
+ }
  } cells()taper([pocket_x+3.2,pocket_y+3.2],[pocket_x+1.8,pocket_y+1.8],-eps,foil_recess+2*eps,2.1);
- // Outer face is recessed from foil by frame thickness; flared exits.
- }}
-module cartridge_top(){difference(){slab([sheet_x+.1,sheet_y+.1],0,1.25,0.4);cells()slab([pocket_x+.8,pocket_y+.8],-eps,1.25+2*eps,2.2);}}
+}}
+module cartridge_top(){difference(){
+ cartridge_outer(cart_top_t);
+ cells()slab([pocket_x+.8,pocket_y+.8],-eps,cart_top_t+2*eps,2.2);
+}}
 // One open short end (+Y). Closed front (-Y) overlaps the loading opening.
 // Tray is printed floor-down; rotate around Y (not X) for lower attachment.
 tray_inner_w=case_w+2*tray_clear;
@@ -161,6 +196,10 @@ echo(stop_up=stop_up,stop_down=stop_down,pusher_tip=pusher_tip,case=[case_w,case
 if(part=="check_tray_top")intersection(){case_shell();tray_top();}
 else if(part=="check_tray_bottom")intersection(){case_shell();tray_bottom();}
 else if(part=="check_cartridge")intersection(){case_shell();cartridge_installed();}
+else if(part=="check_cartridge_halves")intersection(){
+ translate([0,0,cart_bottom_z])rotate([180,0,0])cartridge_bottom();
+ translate([0,0,cart_top_z])cartridge_top();
+}
 else if(part=="check_shutter")intersection(){case_shell();shutter_installed();}
 else if(part=="check_shutter_cartridge")intersection(){shutter_installed();cartridge_installed();}
 else if(part=="preview")rotate([180,0,0])assembly();
