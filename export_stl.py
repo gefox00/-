@@ -4,10 +4,11 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Export PillMag Alpha 0.2 STL meshes using OpenSCAD."""
+"""Export PillMag Alpha 0.3 STL meshes using OpenSCAD."""
 from pathlib import Path
 import argparse
 import subprocess
+import re
 
 ROOT = Path(__file__).resolve().parent
 PARTS = ('pip_case', 'cartridge_top', 'cartridge_bottom', 'tray', 'shutter')
@@ -16,24 +17,54 @@ CONFIGS = {
     'full': {},  # use SCAD defaults (2 columns x 7 rows)
 }
 
+MOCK_DIMENSIONS = ('cols', 'rows', 'pitch_x', 'pitch_y', 'sheet_x', 'sheet_y',
+                   'pocket_x', 'pocket_y', 'pocket_h')
+
+def mock_dimensions(overrides):
+    # Read the current CAD defaults rather than silently drifting out of sync.
+    # Numeric literal defaults are required; fail clearly if they become expressions.
+    source = (ROOT / 'ptp_cs_alpha.scad').read_text(encoding='utf-8')
+    result = {}
+    for name in MOCK_DIMENSIONS:
+        if name in overrides:
+            result[name] = overrides[name]
+            continue
+        match = re.search(r'(?<![\w])' + re.escape(name) + r'\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*;', source)
+        if match is None:
+            raise ValueError(f'Expected numeric SCAD default for {name}; update exporter')
+        result[name] = match.group(1)
+    return result
+
+def export(args, source, dest, part, params):
+    cmd = [args.openscad, '-o', str(dest), '-D', f'part="{part}"']
+    for name, value in params.items():
+        cmd += ['-D', f'{name}={value}']
+    cmd.append(str(ROOT / source))
+    subprocess.run(cmd, check=True)
+    print(f'Exported {dest}', flush=True)
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--openscad', default='openscad', help='OpenSCAD executable path')
     parser.add_argument('--variant', choices=('test', 'full', 'all'), default='all')
     parser.add_argument('--output', type=Path, default=ROOT / 'stl')
+    parser.add_argument('--mock-only', action='store_true', help='Export only TPU mock sheets and test token')
+    parser.add_argument('--no-mock', action='store_true', help='Export only product parts')
     args = parser.parse_args()
+    if args.mock_only and args.no_mock:
+        parser.error('--mock-only and --no-mock are mutually exclusive')
     for variant, params in CONFIGS.items():
         if args.variant not in ('all', variant):
             continue
         dest = args.output / variant
         dest.mkdir(parents=True, exist_ok=True)
-        for part in PARTS:
-            cmd = [args.openscad, '-o', str(dest / (part + '.stl')), '-D', f'part="{part}"']
-            for name, value in params.items():
-                cmd += ['-D', f'{name}={value}']
-            cmd.append(str(ROOT / 'ptp_cs_alpha.scad'))
-            subprocess.run(cmd, check=True)
-            print(f'Exported {variant}/{part}.stl', flush=True)
+        if not args.mock_only:
+            for part in PARTS:
+                export(args, 'ptp_cs_alpha.scad', dest / (part + '.stl'), part, params)
+        if not args.no_mock:
+            export(args, 'tests/mock_ptp.scad', dest / 'mock_ptp.stl', 'mock_ptp', mock_dimensions(params))
+    if not args.no_mock:
+        export(args, 'tests/mock_ptp.scad', args.output / 'test_slug.stl', 'test_slug', {})
 
 if __name__ == '__main__':
     main()
