@@ -4,7 +4,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Export PillMag Alpha 0.4 STL meshes using OpenSCAD."""
+"""Export PillMag Alpha 0.5 STL meshes using OpenSCAD."""
 from pathlib import Path
 import argparse
 import subprocess
@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent
 PARTS = ('pip_case', 'cartridge_top', 'cartridge_bottom', 'tray', 'shutter')
 CONFIGS = {
     'test': {'cols': 1, 'rows': 2, 'sheet_x': 25, 'sheet_y': 33, 'offset_x': 0, 'offset_y': 0},
+    'support': {'cols': 2, 'rows': 2, 'sheet_x': 49, 'sheet_y': 33, 'offset_x': 0, 'offset_y': 0},
     'full': {},  # use SCAD defaults (2 columns x 7 rows)
 }
 
@@ -46,7 +47,7 @@ def export(args, source, dest, part, params):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--openscad', default='openscad', help='OpenSCAD executable path')
-    parser.add_argument('--variant', choices=('test', 'full', 'all'), default='all')
+    parser.add_argument('--variant', choices=('test', 'support', 'full', 'all'), default='all')
     parser.add_argument('--output', type=Path, default=ROOT / 'stl')
     parser.add_argument('--mock-only', action='store_true', help='Export only TPU mock sheets and test token')
     parser.add_argument('--no-mock', action='store_true', help='Export only product parts')
@@ -72,3 +73,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+
