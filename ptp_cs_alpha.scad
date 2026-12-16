@@ -9,9 +9,9 @@
    Case uses print coordinates (button face on bed); assembly uses same coordinates.
 */
 part="assembly"; // [assembly,section,pip_case,cartridge_top,cartridge_bottom,tray,plate]
-cols=2; rows=5;
+cols=2; rows=7;
 pitch_x=23; pitch_y=15;
-sheet_x=48; sheet_y=78; sheet_t=0.35;
+sheet_x=48; sheet_y=108; sheet_t=0.35; // provisional 2x7 layout
 pocket_x=15; pocket_y=8; pocket_h=5.5;
 slide_gap=0.30; button_gap=0.35; // per side
 wall=2; guide_t=2.4;
