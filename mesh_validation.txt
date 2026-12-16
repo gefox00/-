@@ -1,0 +1,11 @@
+stl/full/cartridge_bottom.stl: closed=True, shells=1, extents=[51.2, 81.2, 3.38] mm
+stl/full/cartridge_top.stl: closed=True, shells=1, extents=[48.1, 78.1, 1.25] mm
+stl/full/pip_case.stl: closed=True, shells=11, extents=[58.5, 85.8, 22.5] mm
+stl/full/tray.stl: closed=True, shells=1, extents=[62.7, 90.8, 12.65] mm
+stl/test/cartridge_bottom.stl: closed=True, shells=1, extents=[28.2, 36.2, 3.38] mm
+stl/test/cartridge_top.stl: closed=True, shells=1, extents=[25.1, 33.1, 1.25] mm
+stl/test/pip_case.stl: closed=True, shells=3, extents=[35.5, 40.8, 22.5] mm
+stl/test/tray.stl: closed=True, shells=1, extents=[39.7, 45.8, 12.65] mm
+
+2-cell nominal static CAD intersections: tray top = empty; tray bottom = empty; cartridge = empty.
+Physical tests and complete motion sweep not performed.
