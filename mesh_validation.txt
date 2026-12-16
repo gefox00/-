@@ -1,3 +1,5 @@
+ALPHA 0.3 — historical checks below are not validation of the new trapezoidal cartridge rails or integrated export script.
+
 HISTORICAL — Alpha 0.1, 2x5 full / 1x2 test only.
 Not validation of Alpha 0.2 or the 2x7 default. New meshes and clearances require independent verification.
 
