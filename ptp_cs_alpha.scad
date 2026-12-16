@@ -42,17 +42,24 @@ cart_rail_gap=slide_gap; // horizontal clearance at the nominal seated height
 foil_recess=1.8; // slide grid outer face; nominal 0.6 mm clearance beneath foil
 cart_bottom_z=foil_z+foil_recess;
 case_w=cart_w+2*slide_gap+2*wall;
-case_l=cart_l+2*slide_gap+2*wall; // open short end, fixed stop at rear
+// Keep cartridge, cells and rear stop fixed; extend only the loading end.
+front_extension=1.8;
+case_front=-cart_l/2-slide_gap-wall-front_extension;
+case_rear=cart_l/2+slide_gap+wall;
+case_l=case_rear-case_front;
+case_center_y=(case_front+case_rear)/2;
 case_h=cart_bottom_z+1.35;
 // Wall-integrated semicircular rail with symmetric 45 degree tangent feet.
 rail_r=1.5; rail_z=3.2;
 tray_clear=0.30; tray_depth=7; tray_wall=1.8; tray_floor=1.6;
 detent_enabled=false; // first validate plain rail; optional reversible ball detent
-detent_r=1; detent_interference=.25; detent_y=case_l/2-8;
+detent_r=1; detent_interference=.25; detent_y=case_rear-8;
 rail_half=case_w/2;
 shutter_t=1.6; shutter_gap=.30; shutter_groove=1.2;
 shutter_slot=shutter_t+2*shutter_gap;
-shutter_y=-case_l/2+shutter_slot/2+.05;
+shutter_front_web=1.6; // printable material ahead of the vertical receiver
+shutter_y=case_front+shutter_front_web+shutter_slot/2;
+shutter_cart_clear=-cart_l/2-(shutter_y+shutter_slot/2);
 shutter_w=case_w-2*wall+2*shutter_groove-2*shutter_gap;
 shutter_h=case_h-cage_end-.35;
 eps=.02; $fn=28;
@@ -86,13 +93,14 @@ module validate(){
  assert(exit_hole[0]>pocket_x && exit_hole[1]>pocket_y && exit_hole[0]<flange[0] && exit_hole[1]<flange[1]);
  assert(pusher_x<exit_hole[0] && pusher_y<exit_hole[1]);
  assert(pusher_fillet>0 && pusher_fillet<pusher_r && 2*pusher_r<min([pusher_x,pusher_y]));
- assert(shutter_groove<wall-.4 && shutter_slot+.05<=wall+slide_gap);
+ assert(shutter_groove<wall-.4 && shutter_front_web>=1.2);
+ assert(shutter_cart_clear>=slide_gap-eps,"Shutter slot must clear cartridge front");
  assert(cart_bevel>0 && cart_bevel<min([cart_top_t,foil_recess]));
  assert(cart_rail_gap>=0 && cart_rail_gap+cart_bevel<case_h-cart_bottom_z);
  assert(cart_top_z-cart_bevel-2*cart_rail_gap>cage_end);
  children();}
 module cage(){difference(){
- slab([case_w,case_l],0,cage_end,0.8);
+ translate([0,case_center_y,0])slab([case_w,case_l],0,cage_end,0.8);
  cells(){
  slab(guide,-eps,guide_t+2*eps);
  slab(cavity,guide_t,catch_start-guide_t+eps);
@@ -118,8 +126,8 @@ module cartridge_guides(){
  dx=xwall-xlip;
  ztop=cart_top_z-cart_rail_gap;
  zbottom=cart_bottom_z+cart_rail_gap;
- y0=-case_l/2+shutter_slot+.05;
- y1=case_l/2-wall+eps;
+ y0=shutter_y+shutter_slot/2;
+ y1=case_rear-wall+eps;
  // 45 degree entry/exit faces. Both lips are continuously attached to the wall.
  side_pair(){
   rail([[xwall,ztop-dx],[xlip,ztop],[xwall,ztop+dx]],y0,y1);
@@ -129,15 +137,15 @@ module cartridge_guides(){
 module case_shell(){difference(){union(){
  cage();
  // outer side walls and rear stop, front open
- side_pair()translate([case_w/2-wall/2,0,(cage_end+case_h)/2-eps/2])cube([wall,case_l,case_h-cage_end+eps],center=true);
- translate([0,case_l/2-wall/2,(cage_end+case_h)/2-eps/2])cube([case_w,wall,case_h-cage_end+eps],center=true);
+ side_pair()translate([case_w/2-wall/2,case_center_y,(cage_end+case_h)/2-eps/2])cube([wall,case_l,case_h-cage_end+eps],center=true);
+ translate([0,case_rear-wall/2,(cage_end+case_h)/2-eps/2])cube([case_w,wall,case_h-cage_end+eps],center=true);
  // Matching 45 degree trapezoid guides on both long edges.
  // The assembled upper and lower grids form a symmetric, captured profile.
  // Only the frame is contacted, never the sheet or foil.
  cartridge_guides();
  // Round rails; cap-side and catch-side at symmetric Z offsets.
  side_pair()for(z=[rail_z,case_h-rail_z]){
-  round_male(z,-case_l/2+.3,case_l/2-.3);
+  round_male(z,case_front+.3,case_rear-.3);
   if(detent_enabled)detent_ball(z);
  }
  }
@@ -197,8 +205,8 @@ module fit_grid(){difference(){
 // Tray is printed floor-down; rotate around Y (not X) for lower attachment.
 tray_inner_w=case_w+2*tray_clear;
 tray_w=2*(rail_half+rail_r+tray_clear+tray_wall);
-tray_y0=-case_l/2-tray_clear-tray_wall;
-tray_y1=case_l/2+tray_clear;
+tray_y0=case_front-tray_clear-tray_wall;
+tray_y1=case_rear+tray_clear;
 tray_l=tray_y1-tray_y0;
 tray_face=tray_floor+tray_depth;
 tray_groove_z=tray_face+rail_z;
@@ -225,8 +233,8 @@ module cartridge_installed(){
 }
 module dummy_ptp(){color("silver",.75)slab([sheet_x,sheet_y],foil_z-sheet_t,sheet_t,sheet_r);cells()color("#e4d5a2",.7) taper([pocket_x-1,pocket_y-1],[pocket_x,pocket_y],foil_z-pocket_h,pocket_h-sheet_t,min([pocket_r-.5,(pocket_y-1)/2-.01]));}
 module assembly(){color("#627583",.7)case_shell();cells()color("#e38a36")translate([0,0,-(pusher_tip-(foil_z-pocket_h))])key();color("#9aabb6")cartridge_installed();dummy_ptp();color("#e3a35d")shutter_installed();color("#4e6574")tray_bottom();}
-module plate(){pip_case();translate([case_w/2+tray_w/2+5,0,0])tray();translate([-case_w/2-cart_w/2-5,0,0])cartridge_bottom();translate([0,case_l/2+cart_l/2+5,0])cartridge_top();translate([0,-case_l/2-shutter_h/2-5,0])shutter();}
-echo(stop_up=stop_up,stop_down=stop_down,stroke=stop_up+stop_down,pusher_tip=pusher_tip,case=[case_w+2*rail_r,case_l,case_h]);
+module plate(){pip_case();translate([case_w/2+tray_w/2+5,0,0])tray();translate([-case_w/2-cart_w/2-5,0,0])cartridge_bottom();translate([0,case_rear+cart_l/2+5,0])cartridge_top();translate([0,case_front-shutter_h/2-5,0])shutter();}
+echo(stop_up=stop_up,stop_down=stop_down,stroke=stop_up+stop_down,pusher_tip=pusher_tip,case=[case_w+2*rail_r,case_l,case_h],shutter_front_web=shutter_front_web,shutter_cart_clear=shutter_cart_clear);
 if(part=="check_tray_top")intersection(){case_shell();tray_top();}
 else if(part=="check_tray_bottom")intersection(){case_shell();tray_bottom();}
 else if(part=="check_cartridge")intersection(){case_shell();cartridge_installed();}
