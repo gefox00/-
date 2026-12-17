@@ -4,12 +4,12 @@
    file, You can obtain one at https://mozilla.org/MPL/2.0/.
 */
 
-/* PillMag alpha 0.6 candidate / mechanism test only. mm. Trial mag-frame guides; physical fit unverified.
-   Export: eject_unit, mag_frame_top, mag_frame_bottom, tray, shutter, fit_grid, plate, assembly, section.
+/* PillMag alpha 0.6 candidate / mechanism test only. mm. Trial shutterless mag-frame guides and retention; physical fit unverified.
+   Export: eject_unit, mag_frame_top, mag_frame_bottom, tray, fit_grid, plate, assembly, section.
    Legacy part names pip_case, cartridge_top and cartridge_bottom remain accepted.
    Case uses print coordinates (button face on bed); assembly uses same coordinates.
 */
-part="assembly"; // [assembly,section,eject_unit,mag_frame_top,mag_frame_bottom,tray,shutter,fit_grid,plate]
+part="assembly"; // [assembly,section,eject_unit,mag_frame_top,mag_frame_bottom,tray,fit_grid,plate]
 cols=2; rows=7;
 pitch_x=25; pitch_y=13;
 sheet_x=49; sheet_y=99; sheet_t=0.25;
@@ -50,9 +50,9 @@ mag_guide_pocket_clear=.4; // avoid masking the outermost ejection aperture
 foil_recess=1.8; // slide grid outer face; nominal 0.6 mm clearance beneath foil
 cart_bottom_z=foil_z+foil_recess;
 case_w=cart_w+2*slide_gap+2*wall;
-// Keep cartridge, cells and rear stop fixed; extend only the loading end.
-front_extension=1.8;
-case_front=-cart_l/2-slide_gap-wall-front_extension;
+// No separate shutter: the reversible tray front skirt is the hard stop.
+// Keep nominal mag frame, cell and rear-stop coordinates fixed.
+case_front=-cart_l/2-slide_gap;
 case_rear=cart_l/2+slide_gap+wall;
 case_l=case_rear-case_front;
 case_center_y=(case_front+case_rear)/2;
@@ -63,13 +63,24 @@ tray_clear=0.20; tray_depth=7; tray_wall=1.8; tray_floor=1.6;
 detent_enabled=true; // trial reversible ball detent; disable for plain-fit comparison
 detent_r=1; detent_interference=.25; detent_y=case_rear-8;
 rail_half=case_w/2;
-shutter_t=1.6; shutter_gap=.15; shutter_groove=1.2;
-shutter_slot=shutter_t+2*shutter_gap;
-shutter_front_web=1.6; // printable material ahead of the vertical receiver
-shutter_y=case_front+shutter_front_web+shutter_slot/2;
-shutter_cart_clear=-cart_l/2-(shutter_y+shutter_slot/2);
-shutter_w=case_w-2*wall+2*shutter_groove-2*shutter_gap;
-shutter_h=case_h-cage_end-.35;
+// Side detent for temporary mag-frame retention when tray is absent.
+// Spherical protrusion on eject unit; broad shallow teardrop recess on the
+// main mag frame. Long tail faces +Y: de-engagement when pulling toward -Y.
+mag_detent_enabled=true;
+mag_detent_r=.9;
+mag_detent_interference=.20;
+mag_detent_clear=.15; // radial clearance at the seated position
+mag_detent_recess_y=2.0; // broad rounded head, longitudinal semi-axis
+mag_detent_recess_z=1.10; // head vertical semi-axis
+mag_detent_ramp=4.0; // distance from seated center toward rear (+Y)
+mag_detent_tail_r=.6; // tangent tail, vanishing at the outside wall
+mag_detent_from_rear=10;
+mag_detent_local_z=1.45;
+mag_detent_x=cart_w/2+mag_detent_r-mag_detent_interference;
+mag_detent_y=cart_l/2-mag_detent_from_rear;
+mag_detent_z=cart_top_z+mag_detent_local_z;
+mag_front_clear=-cart_l/2-(case_front-tray_clear);
+mag_rear_clear=case_rear-wall-cart_l/2;
 // Tray carries the pressing reaction, not the cartridge. Rib tops stop just
 // short of the foil-side grid in the unloaded position. No rib for one column.
 tray_support_enabled=true;
@@ -109,6 +120,21 @@ module detent_ball(z,clear=0){
  translate([rail_half+rail_r+tray_clear+detent_interference-detent_r,detent_y,z])
  sphere(r=detent_r+clear);
 }
+module mag_detent_bumps(){
+ if(mag_detent_enabled)side_pair()
+  translate([mag_detent_x,mag_detent_y,mag_detent_z])sphere(r=mag_detent_r);
+}
+module mag_detent_recesses(){
+ if(mag_detent_enabled)side_pair()hull(){
+  // Flattened ellipsoid: retain the original 0.35 mm maximum depth.
+  translate([mag_detent_x,mag_detent_y,mag_detent_local_z])
+   scale([mag_detent_r+mag_detent_clear,mag_detent_recess_y,mag_detent_recess_z])
+    sphere(r=1);
+  // Tangential fade at the side face; smooth axial ramp, no square-ended notch.
+  translate([cart_w/2+mag_detent_tail_r+eps,mag_detent_y+mag_detent_ramp,mag_detent_local_z])
+   sphere(r=mag_detent_tail_r);
+ }
+}
 module validate(){
  assert(cols>=1 && rows>=1 && sheet_x>= (cols-1)*pitch_x+pocket_x+2*abs(offset_x) && sheet_y>=(rows-1)*pitch_y+pocket_y+2*abs(offset_y));
  assert(sheet_r>0 && 2*sheet_r<min([sheet_x,sheet_y]));
@@ -133,8 +159,22 @@ module validate(){
  assert(exit_hole[0]>pocket_x && exit_hole[1]>pocket_y && exit_hole[0]<flange[0] && exit_hole[1]<flange[1]);
  assert(pusher_x<exit_hole[0] && pusher_y<exit_hole[1]);
  assert(pusher_fillet>0 && pusher_fillet<pusher_r && 2*pusher_r<min([pusher_x,pusher_y]));
- assert(shutter_groove<wall-.4 && shutter_front_web>=1.2);
- assert(shutter_cart_clear>=slide_gap-eps,"Shutter slot must clear cartridge front");
+ assert(mag_front_clear>0 && mag_rear_clear>0,"Tray/rear stop require nominal clearance");
+ if(mag_detent_enabled){
+  assert(mag_detent_r>0 && mag_detent_interference>0 && mag_detent_interference<mag_detent_r &&
+    mag_detent_clear>0 && mag_detent_x-mag_detent_r < case_w/2-wall &&
+    mag_detent_x+mag_detent_r<case_w/2, "Mag detent must be joined to the side wall");
+  assert(cart_w/2-mag_detent_interference-mag_detent_clear >
+    max([sheet_x/2+.25,panel_w/2+slide_clear])+.6,
+    "Keep detent recess outside the sheet seat / sliding grid slot");
+  assert(mag_detent_recess_y>=mag_detent_r+mag_detent_clear &&
+    mag_detent_recess_z>=mag_detent_r+mag_detent_clear &&
+    mag_detent_ramp>mag_detent_recess_y && mag_detent_tail_r>0 &&
+    mag_detent_local_z>cart_bevel && mag_detent_local_z<cart_total-cart_bevel &&
+    mag_detent_from_rear>mag_detent_ramp+mag_detent_tail_r+1 &&
+    mag_detent_from_rear<cart_l-mag_detent_recess_y-1,
+    "Teardrop detent must land on the straight solid side");
+ }
  assert(cart_bevel>0 && cart_bevel<min([cart_top_t,foil_recess]));
  assert(cart_rail_gap>=0 && cart_rail_gap+cart_bevel<case_h-cart_bottom_z);
  assert(cart_top_z-cart_bevel-2*cart_rail_gap>cage_end);
@@ -142,7 +182,7 @@ module validate(){
  assert(cart_w/2-cart_bevel-mag_guide_land >
    (cols-1)*pitch_x/2+abs(offset_x)+(pocket_x+3.2)/2+mag_guide_pocket_clear,
    "Guide must stay over the solid frame, outside the foil-side ejection aperture");
- assert(shutter_y+shutter_slot/2+mag_guide_bottom_setback+mag_guide_leadin<case_rear-wall,
+ assert(case_front+mag_guide_bottom_setback+mag_guide_leadin<case_rear-wall,
    "Guide entry must be shorter than the available rail");
  children();}
 module cage(){difference(){
@@ -182,7 +222,7 @@ function mag_guide_profile(bottom,land)=
    (land>0 ? [[xw,zt-dx-land],[xl-land,zt],[xl,zt],[xw,zt+dx]]
            : [[xw,zt-dx],[xl,zt],[xw,zt+dx]]);
 module mag_guide(bottom=false){
- y0=shutter_y+shutter_slot/2+(bottom?mag_guide_bottom_setback:0);
+ y0=case_front+(bottom?mag_guide_bottom_setback:0);
  y1=case_rear-wall+eps;
  // Introduce the bearing land gradually in Y; the existing bevel engages first.
  intersection(){
@@ -219,28 +259,16 @@ module case_shell(){difference(){union(){
  // The mag-frame grids retain the original captured profile; guides have staggered entry.
  // Only the frame is contacted, never the sheet or foil.
  cartridge_guides();
+ mag_detent_bumps();
  // Round rails; cap-side and catch-side at symmetric Z offsets.
  side_pair()for(z=[rail_z,case_h-rail_z]){
   round_male(z,case_front+.3,case_rear-.3);
   if(detent_enabled)detent_ball(z);
  }
  }
- // Open-ended, vertical slots for a separately printed flat shutter.
- side_pair()translate([case_w/2-wall-1.65,shutter_y-shutter_slot/2,cage_end+eps])
- cube([1.65+shutter_groove,shutter_slot,case_h-cage_end+eps]);
+ // No shutter slots. The full front skirt of the tray retains the mag frame.
  support_case_reliefs();
 }}
-module shutter(){difference(){
- slab([shutter_w,shutter_h],0,shutter_t,.35);
- translate([0,shutter_h/2-3.2,0])slab([9,2.2],-eps,shutter_t+2*eps,.7);
- // The rib crosses the shutter while the tray slides on/off; edge notch
- // leaves the rest of the shutter intact for cartridge retention.
- support_positions()translate([-tray_support_w/2-tray_support_clear,shutter_h/2-support_relief_depth,-eps])
-  cube([tray_support_w+2*tray_support_clear,support_relief_depth+eps,shutter_t+2*eps]);
-}}
-module shutter_installed(){
- translate([0,shutter_y+shutter_t/2,cage_end+.2+shutter_h/2])rotate([90,0,0])shutter();
-}
 module pip_case(){validate()union(){case_shell();cells()key();}}
 // Main frame on dome side; foil-side thin grid slides into two captive long-edge grooves.
 // Main exterior remains trapezoidal, captured by the case guide.
@@ -272,6 +300,7 @@ module cartridge_top(){difference(){
  // Rounded sheet seat below the sliding grid; grid runs clear of foil.
  slab([sheet_x+.5,sheet_y+.5],cart_top_t-eps,slot_floor-slide_zclear-cart_top_t+2*eps,sheet_r+.25);
  cartridge_slot();
+ mag_detent_recesses();
  cells()slab([pocket_x+.8,pocket_y+.8],-eps,cart_top_t+2*eps,pocket_r+.4);
 }}
 module cartridge_bottom(){difference(){
@@ -345,13 +374,28 @@ module cartridge_installed(){
  translate([0,0,cart_top_z])cartridge_top();
 }
 module dummy_ptp(){color("silver",.75)slab([sheet_x,sheet_y],foil_z-sheet_t,sheet_t,sheet_r);cells()color("#e4d5a2",.7) taper([pocket_x-1,pocket_y-1],[pocket_x,pocket_y],foil_z-pocket_h,pocket_h-sheet_t,min([pocket_r-.5,(pocket_y-1)/2-.01]));}
-module assembly(){color("#627583",.7)case_shell();cells()color("#e38a36")translate([0,0,-(pusher_tip-(foil_z-pocket_h))])key();color("#9aabb6")cartridge_installed();dummy_ptp();color("#e3a35d")shutter_installed();color("#4e6574")tray_bottom();}
-module plate(){pip_case();translate([case_w/2+tray_w/2+5,0,0])tray();translate([-case_w/2-cart_w/2-5,0,0])cartridge_bottom();translate([0,case_rear+cart_l/2+5,0])cartridge_top();translate([0,case_front-shutter_h/2-5,0])shutter();}
-echo(stop_up=stop_up,stop_down=stop_down,stroke=stop_up+stop_down,pusher_tip=pusher_tip,pusher_overtravel=pusher_overtravel,support_reach=support_reach,case=[case_w+2*rail_r,case_l,case_h],shutter_front_web=shutter_front_web,shutter_cart_clear=shutter_cart_clear,mag_guide_land=mag_guide_land,mag_guide_bottom_setback=mag_guide_bottom_setback);
+module assembly(){color("#627583",.7)case_shell();cells()color("#e38a36")translate([0,0,-(pusher_tip-(foil_z-pocket_h))])key();color("#9aabb6")cartridge_installed();dummy_ptp();color("#4e6574")tray_bottom();}
+module plate(){pip_case();translate([case_w/2+tray_w/2+5,0,0])tray();translate([-case_w/2-cart_w/2-5,0,0])cartridge_bottom();translate([0,case_rear+cart_l/2+5,0])cartridge_top();}
+echo(stop_up=stop_up,stop_down=stop_down,stroke=stop_up+stop_down,pusher_tip=pusher_tip,pusher_overtravel=pusher_overtravel,support_reach=support_reach,case=[case_w+2*rail_r,case_l,case_h],mag_front_clear=mag_front_clear,mag_rear_clear=mag_rear_clear,mag_detent_interference=mag_detent_interference,mag_guide_land=mag_guide_land,mag_guide_bottom_setback=mag_guide_bottom_setback);
 // Nominal checks; deliberately disable detents when checking the sliding path.
 slide_test_y=-25;
 mag_insert_test_y=-25;
-if(part=="check_mag_insert")intersection(){
+mag_stop_test_y=-.6;
+// Detent interference is deliberate when the frame is moving. For static
+// insertion/sweep checks, disable mag_detent_enabled to isolate other geometry.
+if(part=="check_mag_stop_top")intersection(){
+ tray_top();translate([0,mag_stop_test_y,0])cartridge_installed();
+}
+else if(part=="check_mag_stop_bottom")intersection(){
+ tray_bottom();translate([0,mag_stop_test_y,0])cartridge_installed();
+}
+else if(part=="check_mag_rear_stop")intersection(){
+ case_shell();translate([0,mag_stop_test_y,0])cartridge_installed();
+}
+else if(part=="check_mag_detent_engagement")intersection(){
+ mag_detent_bumps();translate([0,mag_insert_test_y,0])cartridge_installed();
+}
+else if(part=="check_mag_insert")intersection(){
  union(){case_shell();cells()translate([0,0,-stop_up])key();}
  translate([0,mag_insert_test_y,0]) union(){cartridge_installed();dummy_ptp();}
 }
@@ -363,7 +407,7 @@ else if(part=="check_mag_pocket_clear")intersection(){
 }
 else if(part=="check_key_cart_down")intersection(){cartridge_installed();cells()translate([0,0,stop_down])key();}
 else if(part=="check_slide_bottom")intersection(){
- union(){case_shell();cartridge_installed();shutter_installed();}
+ union(){case_shell();cartridge_installed();}
  translate([0,slide_test_y,0])tray_bottom();
 }
 else if(part=="check_slide_top")intersection(){
@@ -371,7 +415,6 @@ else if(part=="check_slide_top")intersection(){
  translate([0,slide_test_y,0])tray_top();
 }
 else if(part=="check_support_cart")intersection(){tray_bottom();cartridge_installed();}
-else if(part=="check_support_shutter")intersection(){tray_bottom();shutter_installed();}
 else if(part=="check_support_top_keys")intersection(){tray_top();cells()translate([0,0,-stop_up])key();}
 else if(part=="check_tray_top")intersection(){case_shell();tray_top();}
 else if(part=="check_tray_bottom")intersection(){case_shell();tray_bottom();}
@@ -380,9 +423,7 @@ else if(part=="check_cartridge_halves")intersection(){
  translate([0,0,cart_bottom_z])mirror([0,0,1])cartridge_bottom();
  translate([0,0,cart_top_z])cartridge_top();
 }
-else if(part=="check_shutter")intersection(){case_shell();shutter_installed();}
-else if(part=="check_shutter_cartridge")intersection(){shutter_installed();cartridge_installed();}
 else if(part=="preview")rotate([180,0,0])assembly();
-else if(part=="exploded")rotate([180,0,0]){color("#627583")case_shell();cells()color("#e38a36")translate([0,0,-(pusher_tip-(foil_z-pocket_h))])key();color("#b1c0c8")translate([0,0,cart_top_z+12])cartridge_top();translate([0,0,24])dummy_ptp();color("#9aabb6")translate([0,0,cart_bottom_z+36])mirror([0,0,1])cartridge_bottom();color("#e3a35d")translate([0,-15,0])shutter_installed();color("#4e6574")translate([0,0,52])tray_bottom();}
-else if(part=="eject_unit" || part=="pip_case")pip_case();else if(part=="mag_frame_top" || part=="cartridge_top")cartridge_top();else if(part=="mag_frame_bottom" || part=="cartridge_bottom")cartridge_bottom();else if(part=="tray")tray();else if(part=="shutter")shutter();else if(part=="fit_grid")fit_grid();else if(part=="plate")plate();else if(part=="section")intersection(){assembly();translate([-100,-100,-100])cube([200,100+pitch_y/2,200]);}else assembly();
+else if(part=="exploded")rotate([180,0,0]){color("#627583")case_shell();cells()color("#e38a36")translate([0,0,-(pusher_tip-(foil_z-pocket_h))])key();color("#b1c0c8")translate([0,0,cart_top_z+12])cartridge_top();translate([0,0,24])dummy_ptp();color("#9aabb6")translate([0,0,cart_bottom_z+36])mirror([0,0,1])cartridge_bottom();color("#4e6574")translate([0,0,52])tray_bottom();}
+else if(part=="eject_unit" || part=="pip_case")pip_case();else if(part=="mag_frame_top" || part=="cartridge_top")cartridge_top();else if(part=="mag_frame_bottom" || part=="cartridge_bottom")cartridge_bottom();else if(part=="tray")tray();else if(part=="shutter")assert(false,"Shutter removed in Alpha 0.6; use Alpha 0.5 for the legacy part.");else if(part=="fit_grid")fit_grid();else if(part=="plate")plate();else if(part=="section")intersection(){assembly();translate([-100,-100,-100])cube([200,100+pitch_y/2,200]);}else assembly();
 
