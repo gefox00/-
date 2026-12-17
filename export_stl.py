@@ -11,8 +11,8 @@ import subprocess
 import re
 
 ROOT = Path(__file__).resolve().parent
-PARTS = ('eject_unit', 'mag_frame_top', 'mag_frame_bottom', 'tray', 'shutter')
-LEGACY_PARTS = ('pip_case', 'cartridge_top', 'cartridge_bottom', 'tray', 'shutter')
+PARTS = ('eject_unit', 'mag_frame_top', 'mag_frame_bottom', 'tray')
+LEGACY_PARTS = ('pip_case', 'cartridge_top', 'cartridge_bottom', 'tray')
 CONFIGS = {
     'test': {'cols': 1, 'rows': 2, 'sheet_x': 25, 'sheet_y': 33, 'offset_x': 0, 'offset_y': 0},
     'support': {'cols': 2, 'rows': 2, 'sheet_x': 49, 'sheet_y': 33, 'offset_x': 0, 'offset_y': 0},
@@ -62,6 +62,8 @@ def main():
             continue
         dest = args.output / variant
         dest.mkdir(parents=True, exist_ok=True)
+        if not args.mock_only and not args.fit_only and (dest / 'shutter.stl').exists():
+            print(f'Note: {dest / "shutter.stl"} is an obsolete Alpha 0.5 file; not used in Alpha 0.6. Existing file left untouched.', flush=True)
         if args.fit_only:
             export(args, 'ptp_cs_alpha.scad', dest / 'fit_grid.stl', 'fit_grid', params)
             continue
