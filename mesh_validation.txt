@@ -1,3 +1,27 @@
+ALPHA 0.6 CANDIDATE — nominal CAD validation, OpenSCAD 2021.01.
+Guide bearing land +3 mm inward per side; foil-side entry setback +3 mm;
+  land entry taper 1.5 mm. Original guide bevel and clearance retained.
+Full eject_unit: Simple yes; 15 independent shells (case + 14 PIP buttons);
+  edge incidence exactly 2 after 0.00001 mm vertex rounding; zero degenerate
+  triangles; extents 62.687 x 109.8 x 20.7 mm (detents enabled).
+Full mag_frame_top, mag_frame_bottom, tray and shutter: normalized triangle
+  multisets identical to Alpha 0.5 at 0.00001 mm vertex rounding.
+Nominal default 2x7 Boolean intersections empty:
+  check_cartridge, check_mag_pocket_clear, check_key_cart_down,
+  check_tray_top, check_tray_bottom, check_shutter.
+Sampled mag-frame insertion with shutter/tray removed, keys fully recovered,
+  dummy PTP included: check_mag_insert empty at Y=-90, -40, -3, 0 mm.
+  No continuous motion sweep, insertion angle, loaded contact or force simulation.
+Exporter --variant support --no-mock generated five STLs with new names;
+  --variant test --no-mock --legacy-names generated five STLs with legacy names.
+  Both: edge incidence 2, zero degenerate triangles, eject unit shells 5/3.
+  Other parts one shell each.
+The new 3 mm foil-side bearing land has a horizontal overhang in the PIP
+  print orientation. Slicer and physical printing require checks; localized
+  support or revised geometry may be needed. PIP clearances must stay free.
+Physical retention, actual bearing contact area, ejection and strength unverified.
+All Alpha 0.5 and 0.6 candidate physical acceptance tests remain pending.
+
 ALPHA 0.5 — nominal CAD validation, OpenSCAD 2021.01.
 Full default (2x7): all five product part STL renders succeeded, Simple: yes.
 Edge-incidence check at 0.00001 mm vertex rounding: every triangle edge used by exactly two triangles, zero degenerate triangles.
