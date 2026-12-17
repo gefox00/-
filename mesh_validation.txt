@@ -1,4 +1,48 @@
-ALPHA 0.6 CANDIDATE — nominal CAD validation, OpenSCAD 2021.01.
+ALPHA 0.6 SHUTTERLESS / TEARDROP DETENT CANDIDATE — OpenSCAD 2021.01.
+Removed independent shutter and its slot. Reduced eject unit and tray length
+  by 3.8 mm; positive longitudinal retention by either tray orientation.
+  Nominal clearance to front tray skirt 0.5 mm, rear stop 0.3 mm.
+  Guide lands +3 mm inward each; foil-side guide entry setback 3 mm;
+  1.5 mm guide lead-in retained. Pusher and H-section rib unchanged.
+Side temporary retention: paired unit ball R0.9, nominal interference 0.20 mm;
+  mag-frame shallow teardrop recess maximum depth 0.35 mm, ellipsoid head
+  semi-axes X/Y/Z 1.05/2.0/1.10 mm; tail sphere R0.6 at +Y 4.0 mm from
+  head center, fading outside the side surface. These values are provisional.
+Full nominal 2x7: all four product part STL renders succeeded, Simple: yes.
+  Edge incidence exactly 2 at 0.00001 mm vertex rounding; zero degenerate triangles.
+  eject_unit: 15 independent shells (body + 14 captive free buttons);
+    extents 62.687 x 106.0 x 20.7 mm (cover detents enabled).
+  mag_frame_top: 1 shell, 54.2 x 103.4 x 3.65 mm.
+  mag_frame_bottom: 1 shell, 51.0 x 101.5 x 1.2 mm.
+  tray: 1 shell, 65.8 x 108.2 x 29.3 mm.
+Nominal assembled Boolean intersections empty (detents enabled):
+  check_cartridge, check_cartridge_halves, check_key_cart_down,
+  check_mag_pocket_clear, check_support_cart, check_support_top_keys,
+  check_tray_top, check_tray_bottom.
+Sampled draw-out with teardrop detent only (check_mag_detent_engagement):
+  Y=0, -0.5, -1, -1.5 mm empty. Intentional overlap starts in the sampled
+  positions at -2 mm, reaching near full ball engagement by -4 to -5 mm.
+  Total overlap volume at -2/-3/-4/-5 mm:
+    0.0164 / 0.1315 / 0.1918 / 0.1936 mm^3.
+  These are static geometric intersections, NOT force or friction values.
+  The wider recess allows axial play with the tray removed.
+Both tray orientations: check_mag_stop at Y=-0.4 mm empty; -0.6 mm nonempty.
+  Earlier shutterless candidate with the same body/stop geometry:
+  rear stop +0.2 mm empty, +0.4 mm nonempty, mag detent disabled;
+  mag insertion (detent disabled, fully recovered keys and dummy PTP)
+  at -90, -40, -3, 0 mm empty; tray slide positions -25/-70 mm both
+  orientations empty with cover detent disabled. The teardrop removes
+  additional material only in the same solid side; no continuous sweep.
+Exporter --variant support --no-mock generated 2x2 four product STLs;
+  --variant test --no-mock --legacy-names generated 1x2 four product STLs.
+  Mesh edge incidence 2 and zero degenerate triangles in both;
+  eject_unit/pip_case 5/3 shells, other parts one shell each.
+Pending physical tests: insertion/removal force, unloaded retention,
+  axial play, repetitive wear, loaded deflection and complete ejection
+  with mock/empty PTP. Foil-side bearing land overhang needs slicer/print
+  check. No force simulation, no continuous sweep or physical certification.
+
+ALPHA 0.6 EARLIER SHUTTER-EQUIPPED CANDIDATE — historical checks, superseded by the shutterless candidate above.
 Guide bearing land +3 mm inward per side; foil-side entry setback +3 mm;
   land entry taper 1.5 mm. Original guide bevel and clearance retained.
 Full eject_unit: Simple yes; 15 independent shells (case + 14 PIP buttons);
