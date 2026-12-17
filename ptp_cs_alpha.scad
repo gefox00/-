@@ -4,11 +4,12 @@
    file, You can obtain one at https://mozilla.org/MPL/2.0/.
 */
 
-/* PillMag alpha 0.5 / mechanism test only. mm. Trial ejection/support geometry; physical fit unverified.
-   Export: pip_case, cartridge_top, cartridge_bottom, tray, shutter, fit_grid, plate, assembly, section.
+/* PillMag alpha 0.6 candidate / mechanism test only. mm. Trial mag-frame guides; physical fit unverified.
+   Export: eject_unit, mag_frame_top, mag_frame_bottom, tray, shutter, fit_grid, plate, assembly, section.
+   Legacy part names pip_case, cartridge_top and cartridge_bottom remain accepted.
    Case uses print coordinates (button face on bed); assembly uses same coordinates.
 */
-part="assembly"; // [assembly,section,pip_case,cartridge_top,cartridge_bottom,tray,shutter,fit_grid,plate]
+part="assembly"; // [assembly,section,eject_unit,mag_frame_top,mag_frame_bottom,tray,shutter,fit_grid,plate]
 cols=2; rows=7;
 pitch_x=25; pitch_y=13;
 sheet_x=49; sheet_y=99; sheet_t=0.25;
@@ -41,7 +42,11 @@ cart_top_t=1.6; // dome-side main grid
 slide_t=1.2; slide_bevel=.8; slide_clear=.30; slide_zclear=.15;
 cart_top_z=foil_z-sheet_t-cart_top_t;
 cart_bevel=.9; // 45 degree bevel on the outward face of each long edge
-cart_rail_gap=slide_gap; // horizontal clearance at the nominal seated height
+cart_rail_gap=slide_gap; // unchanged guide clearance
+mag_guide_land=3; // extra bearing width on EACH side, inward in X
+mag_guide_bottom_setback=3; // foil-side guide starts farther in along +Y
+mag_guide_leadin=1.5; // taper new bearing land at insertion end
+mag_guide_pocket_clear=.4; // avoid masking the outermost ejection aperture
 foil_recess=1.8; // slide grid outer face; nominal 0.6 mm clearance beneath foil
 cart_bottom_z=foil_z+foil_recess;
 case_w=cart_w+2*slide_gap+2*wall;
@@ -133,6 +138,12 @@ module validate(){
  assert(cart_bevel>0 && cart_bevel<min([cart_top_t,foil_recess]));
  assert(cart_rail_gap>=0 && cart_rail_gap+cart_bevel<case_h-cart_bottom_z);
  assert(cart_top_z-cart_bevel-2*cart_rail_gap>cage_end);
+ assert(mag_guide_land>=0 && mag_guide_bottom_setback>=0 && mag_guide_leadin>0);
+ assert(cart_w/2-cart_bevel-mag_guide_land >
+   (cols-1)*pitch_x/2+abs(offset_x)+(pocket_x+3.2)/2+mag_guide_pocket_clear,
+   "Guide must stay over the solid frame, outside the foil-side ejection aperture");
+ assert(shutter_y+shutter_slot/2+mag_guide_bottom_setback+mag_guide_leadin<case_rear-wall,
+   "Guide entry must be shorter than the available rail");
  children();}
 module cage(){difference(){
  translate([0,case_center_y,0])slab([case_w,case_l],0,cage_end,0.8);
@@ -155,18 +166,40 @@ module key(){union(){
         pusher_tip-pusher_fillet+pusher_fillet*sin(b)-eps,eps,pusher_r-d);
  }
 }}
-module cartridge_guides(){
- xwall=case_w/2-wall+eps;
- xlip=cart_w/2-cart_bevel;
- dx=xwall-xlip;
- ztop=cart_top_z-cart_rail_gap;
- zbottom=cart_bottom_z+cart_rail_gap;
- y0=shutter_y+shutter_slot/2;
+// Guide profiles preserve the Alpha 0.5 bevel interface, with a wider
+// flat bearing land over the already-solid mag frame. Only the eject unit changes.
+// The upper land gains a 45-degree printed underside; the bottom horizontal
+// land is a trial overhang, requiring a slicer/print check (or local support).
+function mag_guide_profile(bottom,land)=
+ let(xw=case_w/2-wall+eps,
+     xl=cart_w/2-cart_bevel,
+     dx=xw-xl,
+     zt=cart_top_z-cart_rail_gap,
+     zb=cart_bottom_z+cart_rail_gap)
+ bottom ?
+   (land>0 ? [[xw,zb-dx],[xl,zb],[xl-land,zb],[xl-land,case_h],[xw,case_h]]
+           : [[xw,zb-dx],[xl,zb],[xw,case_h]]) :
+   (land>0 ? [[xw,zt-dx-land],[xl-land,zt],[xl,zt],[xw,zt+dx]]
+           : [[xw,zt-dx],[xl,zt],[xw,zt+dx]]);
+module mag_guide(bottom=false){
+ y0=shutter_y+shutter_slot/2+(bottom?mag_guide_bottom_setback:0);
  y1=case_rear-wall+eps;
- // 45 degree entry/exit faces. Both lips are continuously attached to the wall.
+ // Introduce the bearing land gradually in Y; the existing bevel engages first.
+ intersection(){
+  // Hull alone convexifies the concave mating profile: clip it back to
+  // the full permitted section to preserve the bevel and flat-land clearance.
+  rail(mag_guide_profile(bottom,mag_guide_land),y0,y0+mag_guide_leadin);
+  hull(){
+   rail(mag_guide_profile(bottom,0),y0,y0+eps);
+   rail(mag_guide_profile(bottom,mag_guide_land),y0+mag_guide_leadin-eps,y0+mag_guide_leadin);
+  }
+ }
+ rail(mag_guide_profile(bottom,mag_guide_land),y0+mag_guide_leadin-eps,y1);
+}
+module cartridge_guides(){
  side_pair(){
-  rail([[xwall,ztop-dx],[xlip,ztop],[xwall,ztop+dx]],y0,y1);
-  rail([[xwall,zbottom-dx],[xlip,zbottom],[xwall,case_h]],y0,y1);
+  mag_guide(false);
+  mag_guide(true);
  }
 }
 // Open-ended reliefs let the same ribbed tray slide on both faces. The
@@ -183,7 +216,7 @@ module case_shell(){difference(){union(){
  side_pair()translate([case_w/2-wall/2,case_center_y,(cage_end+case_h)/2-eps/2])cube([wall,case_l,case_h-cage_end+eps],center=true);
  translate([0,case_rear-wall/2,(cage_end+case_h)/2-eps/2])cube([case_w,wall,case_h-cage_end+eps],center=true);
  // Matching 45 degree trapezoid guides on both long edges.
- // The assembled upper and lower grids form a symmetric, captured profile.
+ // The mag-frame grids retain the original captured profile; guides have staggered entry.
  // Only the frame is contacted, never the sheet or foil.
  cartridge_guides();
  // Round rails; cap-side and catch-side at symmetric Z offsets.
@@ -314,10 +347,21 @@ module cartridge_installed(){
 module dummy_ptp(){color("silver",.75)slab([sheet_x,sheet_y],foil_z-sheet_t,sheet_t,sheet_r);cells()color("#e4d5a2",.7) taper([pocket_x-1,pocket_y-1],[pocket_x,pocket_y],foil_z-pocket_h,pocket_h-sheet_t,min([pocket_r-.5,(pocket_y-1)/2-.01]));}
 module assembly(){color("#627583",.7)case_shell();cells()color("#e38a36")translate([0,0,-(pusher_tip-(foil_z-pocket_h))])key();color("#9aabb6")cartridge_installed();dummy_ptp();color("#e3a35d")shutter_installed();color("#4e6574")tray_bottom();}
 module plate(){pip_case();translate([case_w/2+tray_w/2+5,0,0])tray();translate([-case_w/2-cart_w/2-5,0,0])cartridge_bottom();translate([0,case_rear+cart_l/2+5,0])cartridge_top();translate([0,case_front-shutter_h/2-5,0])shutter();}
-echo(stop_up=stop_up,stop_down=stop_down,stroke=stop_up+stop_down,pusher_tip=pusher_tip,pusher_overtravel=pusher_overtravel,support_reach=support_reach,case=[case_w+2*rail_r,case_l,case_h],shutter_front_web=shutter_front_web,shutter_cart_clear=shutter_cart_clear);
+echo(stop_up=stop_up,stop_down=stop_down,stroke=stop_up+stop_down,pusher_tip=pusher_tip,pusher_overtravel=pusher_overtravel,support_reach=support_reach,case=[case_w+2*rail_r,case_l,case_h],shutter_front_web=shutter_front_web,shutter_cart_clear=shutter_cart_clear,mag_guide_land=mag_guide_land,mag_guide_bottom_setback=mag_guide_bottom_setback);
 // Nominal checks; deliberately disable detents when checking the sliding path.
 slide_test_y=-25;
-if(part=="check_key_cart_down")intersection(){cartridge_installed();cells()translate([0,0,stop_down])key();}
+mag_insert_test_y=-25;
+if(part=="check_mag_insert")intersection(){
+ union(){case_shell();cells()translate([0,0,-stop_up])key();}
+ translate([0,mag_insert_test_y,0]) union(){cartridge_installed();dummy_ptp();}
+}
+else if(part=="check_mag_insert_frame")intersection(){
+ case_shell();translate([0,mag_insert_test_y,0])cartridge_installed();
+}
+else if(part=="check_mag_pocket_clear")intersection(){
+ cartridge_guides();dummy_ptp();
+}
+else if(part=="check_key_cart_down")intersection(){cartridge_installed();cells()translate([0,0,stop_down])key();}
 else if(part=="check_slide_bottom")intersection(){
  union(){case_shell();cartridge_installed();shutter_installed();}
  translate([0,slide_test_y,0])tray_bottom();
@@ -340,5 +384,5 @@ else if(part=="check_shutter")intersection(){case_shell();shutter_installed();}
 else if(part=="check_shutter_cartridge")intersection(){shutter_installed();cartridge_installed();}
 else if(part=="preview")rotate([180,0,0])assembly();
 else if(part=="exploded")rotate([180,0,0]){color("#627583")case_shell();cells()color("#e38a36")translate([0,0,-(pusher_tip-(foil_z-pocket_h))])key();color("#b1c0c8")translate([0,0,cart_top_z+12])cartridge_top();translate([0,0,24])dummy_ptp();color("#9aabb6")translate([0,0,cart_bottom_z+36])mirror([0,0,1])cartridge_bottom();color("#e3a35d")translate([0,-15,0])shutter_installed();color("#4e6574")translate([0,0,52])tray_bottom();}
-else if(part=="pip_case")pip_case();else if(part=="cartridge_top")cartridge_top();else if(part=="cartridge_bottom")cartridge_bottom();else if(part=="tray")tray();else if(part=="shutter")shutter();else if(part=="fit_grid")fit_grid();else if(part=="plate")plate();else if(part=="section")intersection(){assembly();translate([-100,-100,-100])cube([200,100+pitch_y/2,200]);}else assembly();
+else if(part=="eject_unit" || part=="pip_case")pip_case();else if(part=="mag_frame_top" || part=="cartridge_top")cartridge_top();else if(part=="mag_frame_bottom" || part=="cartridge_bottom")cartridge_bottom();else if(part=="tray")tray();else if(part=="shutter")shutter();else if(part=="fit_grid")fit_grid();else if(part=="plate")plate();else if(part=="section")intersection(){assembly();translate([-100,-100,-100])cube([200,100+pitch_y/2,200]);}else assembly();
 
